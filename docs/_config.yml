@@ -42,6 +42,9 @@ version: 1.0
 language: en
 # revit api version used to generate api links on apidoc.co
 revit_api: 2022
+# Rhino.Inside.Revit API reference (one folder per Revit year, from 2020)
+rir_api_url: "https://developer.rhino3d.com/api/rir"
+rir_api_oldest: 2020
 
 # Ruby and Jekyll Settings
 plugins:
@@ -74,11 +77,11 @@ simple_search: https://google.com/search
 terms:
   mcneel: Robert McNeel & Associates
   rhino: Rhino
-  rhino_versions: 7 or 8
+  rhino_versions: 7,8 or 9
   rir: Rhino.Inside.Revit
   revit: Autodesk Revit®
   bim360: Autodesk BIM360®
-  revit_versions: 2018-2024
+  revit_versions: 2018-2027
   pyrevit: pyRevit
 
 # site collections (various languages)
