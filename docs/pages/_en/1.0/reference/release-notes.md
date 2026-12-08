@@ -16,6 +16,10 @@ group: Deployment & Configs
 
 {% include ltr/release_header_next.html title="Upcoming Changes" note=rc_release_notes %}
 
+{% include ltr/release-header.html title="v1.36 (Hotfix)" version="v1.36.9838.14915" time="12/08/2026" %}
+
+- Miscellaneous improvements and bug fixes
+
 {% include ltr/release-header.html title="v1.36" version="v1.36.9818.15046" time="11/24/2026" %}
 
 - Added 'CAD Read Options' component
