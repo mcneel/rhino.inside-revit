@@ -18,6 +18,14 @@ group: Deployment & Configs
 
 {% include ltr/release_header_next.html title="Upcoming Changes" note=rc_release_notes %}
 
+{% include ltr/release-header.html title="v1.37 RC2" version="v1.37.9838.15167" pre_release=true time="12/08/2026" %}
+
+- Miscellaneous improvements and bug fixes
+
+{% include ltr/release-header.html title="v1.36 (Hotfix)" version="v1.36.9838.14915" time="12/08/2026" %}
+
+- Miscellaneous improvements and bug fixes
+
 {% include ltr/release-header.html title="v1.37 RC1" version="v1.37.9818.15259" pre_release=true time="11/24/2026" %}
 
 - Now default keyboard shortcuts are only assigned when missing.
