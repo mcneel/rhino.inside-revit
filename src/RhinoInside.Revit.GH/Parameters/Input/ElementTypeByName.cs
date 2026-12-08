@@ -97,8 +97,7 @@ namespace RhinoInside.Revit.GH.Parameters.Input
         {
           foreach (var goo in goos)
           {
-            var e = new Types.Element();
-            if (e.ConvertFrom(goo))
+            if ((goo as Types.Element ?? Types.Element.Cast(goo)) is Types.Element e)
             {
               switch (e.Value)
               {
@@ -141,8 +140,7 @@ namespace RhinoInside.Revit.GH.Parameters.Input
             }
             else
             {
-              var c = new Types.Category();
-              if (c.ConvertFrom(goo))
+              if ((goo as Types.Category ?? Types.Category.Cast(goo)) is Types.Category c)
               {
                 foreach (var elementType in elementTypeCollector.WhereCategoryIdEqualsTo(c.Id).Cast<ARDB.ElementType>())
                 {
