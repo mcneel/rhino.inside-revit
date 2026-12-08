@@ -10,6 +10,8 @@ group: Deployment & Configs
 
 ### WIP
 
+- Implemented 'By Shared Coordinates' to Import command.
+
 ### RC
 
 {% endcapture %}
