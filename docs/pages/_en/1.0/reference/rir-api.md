@@ -7,6 +7,16 @@ group: Developer Interface
 ### Reference
 
 {% capture api_note %}
+{% include rir_api_root.html version="1.0" revit="2027" %}
+{% endcapture %}
+{% include ltr/api_note.html note=api_note %}
+
+{% capture api_note %}
+{% include rir_api_root.html version="1.0" revit="2026" %}
+{% endcapture %}
+{% include ltr/api_note.html note=api_note %}
+
+{% capture api_note %}
 {% include rir_api_root.html version="1.0" revit="2025" %}
 {% endcapture %}
 {% include ltr/api_note.html note=api_note %}
