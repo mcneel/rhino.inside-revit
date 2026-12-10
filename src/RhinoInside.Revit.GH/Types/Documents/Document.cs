@@ -272,7 +272,7 @@ namespace RhinoInside.Revit.GH.Types
     #endregion
 
     #region IGH_ElementSource
-    readonly RevitLinkInstance LinkInstance;
+    readonly RevitLinkInstance LinkInstance = new RevitLinkInstance();
 
     RevitLinkInstance IGH_ElementSource.SourceInstance => LinkInstance;
     Document IGH_ElementSource.SourceDocument => this;
@@ -316,7 +316,6 @@ namespace RhinoInside.Revit.GH.Types
       {
         Id = ++NextId;
         SwapFolder = new TemporaryDirectory(Path.Combine(Core.SwapFolder, $"{Id:X8}"), default(ElementsObjectIDGenerator));
-        LinkInstance = new RevitLinkInstance();
       }
 
       _Document = value;
