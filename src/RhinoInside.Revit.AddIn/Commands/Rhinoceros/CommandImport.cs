@@ -17,6 +17,7 @@ using Autodesk.Revit.Utility;
 using Rhino.Geometry;
 using Rhino.DocObjects;
 using RhinoInside.Revit.Convert.Geometry;
+using RhinoInside.Revit.Convert.Geometry.Raw;
 using RhinoInside.Revit.Convert.System.Drawing;
 using RhinoInside.Revit.Convert.Units;
 using RhinoInside.Revit.Convert.Render;
@@ -378,44 +379,133 @@ namespace RhinoInside.Revit.AddIn.Commands
     }
     #endregion
 
-    static Point3d ImportPlacement(Rhino.RhinoDoc model, ARDB.ImportPlacement placement)
+    /// <summary>
+    /// Computes the transform that places <paramref name="model"/> geometry into <paramref name="doc"/>.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="model"/> is expected to be already in Revit internal units, see <see cref="OpenModel(string)"/>.
+    /// The resulting transform is expressed in Revit internal units.
+    /// </remarks>
+    /// <param name="useGeoLocation">
+    /// When placing by <see cref="ARDB.ImportPlacement.Shared"/>, also honor the latitude and longitude
+    /// difference between <paramref name="model"/> Earth anchor point and <paramref name="doc"/> site location.
+    /// </param>
+    static Transform ImportPlacement(ARDB.Document doc, Rhino.RhinoDoc model, ARDB.ImportPlacement placement, bool useGeoLocation = false)
     {
       switch (placement)
       {
         case ARDB.ImportPlacement.Site:
-          return model.ModelBasepoint;
+        {
+          var target = doc.IsFamilyDocument ?
+            Point3d.Origin :
+            RawDecoder.AsPoint3d(BasePointExtension.GetProjectBasePoint(doc).GetPosition());
+
+          return Transform.Translation(target - model.ModelBasepoint);
+        }
 
         case ARDB.ImportPlacement.Origin:
-          return Point3d.Origin;
-
-        case ARDB.ImportPlacement.Centered:
-          throw new NotImplementedException();
+          return Transform.Identity;
 
         case ARDB.ImportPlacement.Shared:
-          throw new NotImplementedException();
+        {
+          if (doc.IsFamilyDocument)
+            throw new NotSupportedException("Families have no shared coordinates.");
+
+          var source = model.EarthAnchorPoint.GetModelCompass();
+          if (!source.IsValid) source = Plane.WorldXY;
+
+          var (origin, basisX, basisY) = doc.ActiveProjectLocation.GetLocation();
+          var east = RawDecoder.AsVector3d(basisX.Direction);
+          var north = RawDecoder.AsVector3d(basisY.Direction);
+          var targetOrigin = RawDecoder.AsPoint3d(origin);
+
+          // Elevation is intentionally ignored, only East and North are offset.
+          if (useGeoLocation && ImportGeoLocationOffset(doc, model) is { } offset)
+          {
+            targetOrigin += UnitScale.Convert(offset.East, UnitScale.Meters, UnitScale.Internal) * east;
+            targetOrigin += UnitScale.Convert(offset.North, UnitScale.Meters, UnitScale.Internal) * north;
+          }
+
+          return Transform.PlaneToPlane(source, new Plane(targetOrigin, east, north));
+        }
       }
 
       throw new NotImplementedException();
     }
 
-    static ARDB.XYZ ImportPlacement(ARDB.Document doc, ARDB.ImportPlacement placement)
+    /// <summary>
+    /// Computes where <paramref name="model"/> Earth anchor point is relative to the active
+    /// <paramref name="doc"/> site location, on its tangent plane.
+    /// </summary>
+    /// <returns>
+    /// East, North and flattening Error in meters, or null if <paramref name="model"/> Earth location is not set.
+    /// </returns>
+    static (double East, double North, double Error)? ImportGeoLocationOffset(ARDB.Document doc, Rhino.RhinoDoc model)
     {
-      switch (placement)
+      if (doc.IsFamilyDocument) return null;
+
+      var anchor = model.EarthAnchorPoint;
+      if (!anchor.EarthLocationIsSet()) return null;
+
+      return doc.ActiveProjectLocation.GetSiteLocation()?.GetLocalOffset
+      (
+        Rhino.RhinoMath.ToRadians(anchor.EarthBasepointLatitude),
+        Rhino.RhinoMath.ToRadians(anchor.EarthBasepointLongitude)
+      );
+    }
+
+    /// <summary>
+    /// Asks the user whether to honor geographic location when it can not be honored within tolerance.
+    /// </summary>
+    /// <returns>True to honor it, False to ignore it, null to cancel the import.</returns>
+    static bool? ConfirmGeoLocation(ARDB.Document doc, Rhino.RhinoDoc model, string filePath)
+    {
+      if (!(ImportGeoLocationOffset(doc, model) is { } offset))
+        return false;
+
+      var (east, north, error) = offset;
+
+      var tolerance = UnitScale.Convert(GeometryTolerance.Internal.VertexTolerance, UnitScale.Internal, UnitScale.Meters);
+      if (error <= tolerance)
+        return true;
+
+      var distance = Math.Sqrt(east * east + north * north);
+
+      var imperial = doc.DisplayUnitSystem == ARDB.DisplayUnit.IMPERIAL;
+      var distanceText = imperial ?
+        $"{UnitScale.Convert(distance, UnitScale.Meters, UnitScale.Miles):N3} mi" :
+        $"{UnitScale.Convert(distance, UnitScale.Meters, UnitScale.Kilometers):N3} km";
+      var errorText = imperial ?
+        $"{UnitScale.Convert(error, UnitScale.Meters, UnitScale.Inches):N3} in" :
+        $"{UnitScale.Convert(error, UnitScale.Meters, UnitScale.Millimeters):N3} mm";
+
+      using
+      (
+        var taskDialog = new TaskDialog("Import 3D Model")
+        {
+          Id = $"{typeof(CommandImport).FullName}.{nameof(ConfirmGeoLocation)}",
+          MainIcon = External.UI.TaskDialogIcons.IconWarning,
+          TitleAutoPrefix = true,
+          AllowCancellation = true,
+          MainInstruction = "The model geographic location is too far from the site location.",
+          MainContent =
+            $"'{Path.GetFileName(filePath)}' Earth anchor point is {distanceText} away from the '{doc.ActiveProjectLocation.Name}' site location.\n" +
+            $"At that distance placement is only accurate to {errorText}.",
+          CommonButtons = TaskDialogCommonButtons.Cancel
+        }
+      )
       {
-        case ARDB.ImportPlacement.Site:
-          return BasePointExtension.GetProjectBasePoint(doc).GetPosition();
+        taskDialog.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Use geographic location", "Offset the model by its latitude and longitude difference.");
+        taskDialog.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Ignore geographic location", "Map the model Earth anchor point to the shared coordinates origin.");
+        taskDialog.DefaultButton = TaskDialogResult.CommandLink2;
 
-        case ARDB.ImportPlacement.Origin:
-          return ARDB.XYZ.Zero;
-
-        case ARDB.ImportPlacement.Centered:
-          throw new NotImplementedException();
-
-        case ARDB.ImportPlacement.Shared:
-          return BasePointExtension.GetSurveyPoint(doc).GetPosition();
+        switch (taskDialog.Show())
+        {
+          case TaskDialogResult.CommandLink1: return true;
+          case TaskDialogResult.CommandLink2: return false;
+          default: return null;
+        }
       }
-
-      throw new NotImplementedException();
     }
 
     #region Project
@@ -498,8 +588,19 @@ namespace RhinoInside.Revit.AddIn.Commands
       {
         ARDB.DirectShapeLibrary.GetDirectShapeLibrary(doc).Reset();
 
-        using (var model = OpenModel(filePath, out var scaleFactor))
+        using (var model = OpenModel(filePath))
         {
+          var useGeoLocation = false;
+          if (placement == ARDB.ImportPlacement.Shared)
+          {
+            switch (ConfirmGeoLocation(doc, model, filePath))
+            {
+              case true: useGeoLocation = true; break;
+              case false: useGeoLocation = false; break;
+              case null: return Result.Cancelled;
+            }
+          }
+
           using (var trans = new ARDB.Transaction(doc, "Import 3D Model"))
           {
             if (trans.Start() == ARDB.TransactionStatus.Started)
@@ -551,8 +652,8 @@ namespace RhinoInside.Revit.AddIn.Commands
                   obj.Geometry,
                   obj.Attributes,
                   materials,
-                  scaleFactor,
-                  Point3d.Origin - model.ModelBasepoint,
+                  1.0,
+                  Vector3d.Zero,
                   visibleLayersOnly
                 ).ToArray();
 
@@ -570,22 +671,14 @@ namespace RhinoInside.Revit.AddIn.Commands
               if (!library.ContainsType(type.UniqueId))
                 library.AddDefinitionType(type.UniqueId, type.Id);
 
-              var transform = ARDB.Transform.CreateTranslation(model.ModelBasepoint.ToXYZ(scaleFactor));
+              var placementTransform = ImportPlacement(doc, model, placement, useGeoLocation);
+              var transform = placementTransform.ToTransform(1.0);
               ds.SetShape(ARDB.DirectShape.CreateGeometryInstance(doc, type.UniqueId, transform));
 
               if (doc.IsWorkshared)
               {
                 if (ds.GetParameter(ParameterId.ElemPartitionParam) is ARDB.Parameter worksetParam)
                   worksetParam.Set(worksetId.IntegerValue);
-              }
-
-              {
-                var from = ImportPlacement(model, placement).ToXYZ(scaleFactor);
-                var to = ImportPlacement(doc, placement);
-                var placementTranslation = to - from;
-
-                if (!placementTranslation.IsZeroLength())
-                  ARDB.ElementTransformUtils.MoveElement(doc, ds.Id, placementTranslation);
               }
 
               if (trans.Commit() == ARDB.TransactionStatus.Committed)
@@ -741,7 +834,7 @@ namespace RhinoInside.Revit.AddIn.Commands
               else if (ARDB.DirectShape.IsSupportedDocument(context.Document) && ARDB.DirectShape.IsValidCategoryId(context.Document.OwnerFamily.FamilyCategory.Id, context.Document))
               {
                 var subCategoryId = ImportLayer(context.Document, model, layer, context.Categories, context.Materials);
-                var shape = curve.ToShape();
+                var shape = curve.ToShape(context.Scale);
                 if (shape.Length > 0)
                 {
                   var ds = ARDB.DirectShape.CreateElement(context.Document, context.Document.OwnerFamily.FamilyCategory.Id);
@@ -803,9 +896,9 @@ namespace RhinoInside.Revit.AddIn.Commands
       bool visibleLayersOnly
     )
     {
-      using (var model = OpenModel(filePath, out var scaleFactor))
+      using (var model = OpenModel(filePath))
       {
-        var translationVector = Point3d.Origin - ImportPlacement(model, placement);
+        var placementTransform = ImportPlacement(doc, model, placement);
 
         using (var trans = new ARDB.Transaction(doc, "Import 3D Model"))
         {
@@ -827,8 +920,10 @@ namespace RhinoInside.Revit.AddIn.Commands
               foreach (var cplane in model.NamedConstructionPlanes)
               {
                 var plane = cplane.Plane;
-                var bubbleEnd = plane.Origin.ToXYZ(scaleFactor);
-                var freeEnd = (plane.Origin + plane.XAxis).ToXYZ(scaleFactor);
+                plane.Transform(placementTransform);
+
+                var bubbleEnd = plane.Origin.ToXYZ(1.0);
+                var freeEnd = (plane.Origin + plane.XAxis).ToXYZ(1.0);
                 var cutVec = plane.YAxis.ToXYZ();
 
                 var referencePlane = doc.FamilyCreate.NewReferencePlane(bubbleEnd, freeEnd, cutVec, view3D);
@@ -839,8 +934,7 @@ namespace RhinoInside.Revit.AddIn.Commands
 
             var context = new ImportContext(doc)
             {
-              Scale = scaleFactor,
-              Transform = Transform.Translation(translationVector),
+              Transform = placementTransform,
               VisibleLayersOnly = visibleLayersOnly
             };
 
@@ -862,39 +956,33 @@ namespace RhinoInside.Revit.AddIn.Commands
     }
     #endregion
 
-    static Rhino.RhinoDoc OpenModel(string filePath, out double scaleFactor)
+    static Rhino.RhinoDoc OpenModel(string filePath)
     {
       try
       {
-        var model = Rhino.RhinoDoc.CreateHeadless(null);
+        var model = Rhino.RhinoDoc.OpenHeadless(filePath) ?? throw new IOException($"Failed to open '{filePath}'.");
         try
         {
-          var revitTol = GeometryTolerance.Internal;
-          model.ModelUnitSystem = Rhino.UnitSystem.Millimeters;
-          model.ModelAngleToleranceRadians = revitTol.AngleTolerance;
-          model.ModelDistanceDisplayPrecision = 3;
-          model.ModelAbsoluteTolerance = UnitScale.Convert(revitTol.VertexTolerance, UnitScale.Internal, UnitScale.GetModelScale(model));
-
-          if (!model.Import(filePath))
-            throw new External.FailException($"Failed to open '{Path.GetFileName(filePath)}'.");
-
           var modelUnits = UnitScale.GetModelScale(model);
           if (modelUnits == UnitScale.None)
-            throw new External.FailException($"Model '{Path.GetFileName(filePath)}' has an unsupported model unit system.\n - Model Unit System = {model.ModelUnitSystem}.");
+            throw new External.FailException($"Model '{filePath}' has an unsupported model unit system.\n - Model Unit System = {model.ModelUnitSystem}.");
 
-          scaleFactor = UnitScale.Convert(1.0, modelUnits, UnitScale.Internal);
-          if (!(Numerical.Constant.Delta < scaleFactor && scaleFactor < double.PositiveInfinity))
-            throw new External.FailException($"Model '{Path.GetFileName(filePath)}' has an unsupported model unit system.\n - Model Unit System = {model.ModelUnitSystem}.");
+          UnitScale.SetUnitScale(model, ActiveSpace.ModelSpace, UnitScale.Internal);
+
+          var revitTol = GeometryTolerance.Internal;
+          model.ModelAngleToleranceRadians = revitTol.AngleTolerance;
+          model.ModelDistanceDisplayPrecision = 3;
+          model.ModelAbsoluteTolerance = revitTol.VertexTolerance;
         }
         catch
         {
-          scaleFactor = double.NaN;
           model.Dispose();
+          throw;
         }
 
         return model;
       }
-      catch (Exception e) { throw new External.FailException(e.Message); }
+      catch (Exception e) { throw new External.FailException(e.Message, e); }
     }
 
     public override Result Execute(ExternalCommandData data, ref string message, ARDB.ElementSet elements)
