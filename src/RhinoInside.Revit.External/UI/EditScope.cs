@@ -229,8 +229,10 @@ namespace RhinoInside.Revit.External.UI
       {
         UIApplication.Application.DocumentChanged -= DocumentChanged;
 
-        using (external)
-          action.Invoke();
+        // Do not Dispose the event here, Revit still uses it after Execute returns.
+        // Once unreferenced, its finalizer lets Revit release it when it is safe.
+        try { action.Invoke(); }
+        finally { external = default; }
       }
 
       private void DocumentChanged(object sender, DocumentChangedEventArgs e) =>
