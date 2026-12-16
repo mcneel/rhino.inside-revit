@@ -32,6 +32,11 @@ namespace RhinoInside.Revit.GH.Components.Materials
     private readonly T _assetData = new T();
     private AssetGHComponentAttribute _compInfo;
 
+    // identity parameters are always visible, the rest can be hidden
+    static ParamRelevance GetParamRelevance(AssetGHParameterAttribute paramInfo) =>
+      paramInfo.Name is "Name" || paramInfo.Name is "Subclass" || paramInfo.Name is "Description" ?
+      ParamRelevance.Binding : ParamRelevance.Primary;
+
     protected ParamDefinition[] GetAssetDataAsInputs(bool skipUnchangable = false)
     {
       List<ParamDefinition> inputs = new List<ParamDefinition>();
@@ -52,7 +57,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
         param.Access = paramInfo.ParamAccess;
         param.Optional = paramInfo.Optional;
 
-        inputs.Add(new ParamDefinition(param));
+        inputs.Add(new ParamDefinition(param, GetParamRelevance(paramInfo)));
       }
 
       return inputs.ToArray();
@@ -74,7 +79,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
         param.Description = paramInfo.Description;
         param.Access = paramInfo.ParamAccess;
 
-        outputs.Add(new ParamDefinition(param));
+        outputs.Add(new ParamDefinition(param, GetParamRelevance(paramInfo)));
       }
 
       return outputs.ToArray();
@@ -138,6 +143,10 @@ namespace RhinoInside.Revit.GH.Components.Materials
         // determine which output parameter to set the value on
         var paramInfo = _assetData.GetGHParameterInfo(assetPropInfo);
         if (paramInfo is null)
+          continue;
+
+        // skip parameters hidden by the user
+        if (Params.IndexOfOutputParam(paramInfo.Name) < 0)
           continue;
 
         // grab the value from the first valid builtin param and set on the ouput
@@ -383,7 +392,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
     }
   }
 
-  [ComponentVersion(introduced: "1.0", updated: "1.3")]
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class ModifyStructuralAsset : BasePhysicalAssetComponent<StructuralAssetData>
   {
     public override Guid ComponentGuid =>
@@ -446,7 +455,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
     }
   }
 
-  [ComponentVersion(introduced: "1.0", updated: "1.3")]
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class AnalyzeStructuralAsset : BasePhysicalAssetComponent<StructuralAssetData>
   {
     public override Guid ComponentGuid =>
@@ -658,6 +667,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
     }
   }
 
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class ModifyThermalAsset : BasePhysicalAssetComponent<ThermalAssetData>
   {
     public override Guid ComponentGuid =>
@@ -720,6 +730,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
     }
   }
 
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class AnalyzeThermalAsset : BasePhysicalAssetComponent<ThermalAssetData>
   {
     public override Guid ComponentGuid =>

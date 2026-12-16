@@ -35,6 +35,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
         );
   }
 
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class ConstructBitmapTexture
     : ConstructTextureAsset<UnifiedBitmapData>
   {
@@ -42,6 +43,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
       => new Guid("37b63660-c083-45e3-9b98-cfdd2b539055");
   }
 
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class ConstructCheckerTexture
     : ConstructTextureAsset<CheckerData>
   {

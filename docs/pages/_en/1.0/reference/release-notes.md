@@ -12,6 +12,10 @@ group: Deployment & Configs
 
 ### RC
 
+- Fixed #1737 
+- Fixed #1311 
+- Fixed #1189
+
 {% endcapture %}
 
 {% include ltr/release_header_next.html title="Upcoming Changes" note=rc_release_notes %}
