@@ -92,8 +92,10 @@ namespace RhinoInside.Revit.External.DB
         #region IExternalEventHandler
         protected override void Execute(Autodesk.Revit.UI.UIApplication app)
         {
-          using (external)
-            continuation.Invoke();
+          // Do not Dispose the event here, Revit still uses it after Execute returns.
+          // Once unreferenced, its finalizer lets Revit release it when it is safe.
+          try { continuation.Invoke(); }
+          finally { external = default; }
         }
 
         public override string GetName() => Name;

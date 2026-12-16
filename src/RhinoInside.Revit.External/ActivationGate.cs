@@ -335,8 +335,10 @@ namespace RhinoInside.Revit.External
         protected override void Execute(UIApplication app)
         {
           result = app;
-          using (external)
-            continuation.Invoke();
+          // Do not Dispose the event here, Revit still uses it after Execute returns.
+          // Once unreferenced, its finalizer lets Revit release it when it is safe.
+          try { continuation.Invoke(); }
+          finally { external = default; }
         }
 
         public override string GetName() => Name;
@@ -408,8 +410,10 @@ namespace RhinoInside.Revit.External
         #region IExternalEventHandler
         protected override void Execute(UIApplication app)
         {
-          using (external)
-            continuation.Invoke();
+          // Do not Dispose the event here, Revit still uses it after Execute returns.
+          // Once unreferenced, its finalizer lets Revit release it when it is safe.
+          try { continuation.Invoke(); }
+          finally { external = default; }
         }
 
         public override string GetName() => Name;

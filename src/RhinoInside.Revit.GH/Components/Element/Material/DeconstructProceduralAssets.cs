@@ -46,6 +46,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
   }
 
 
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class DeconstructBitmapTexture
     : DeconstructTextureAsset<UnifiedBitmapData>
   {
@@ -53,6 +54,7 @@ namespace RhinoInside.Revit.GH.Components.Materials
       => new Guid("77b391db-014a-4964-8810-5927df0dd7bb");
   }
 
+  [ComponentVersion(introduced: "1.0", updated: "1.37")]
   public class DeconstructCheckerTexture
     : DeconstructTextureAsset<CheckerData>
   {
