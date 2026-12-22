@@ -14,13 +14,20 @@ group: Deployment & Configs
 
 ### RC
 
-- Fixed #1737 
-- Fixed #1311 
-- Fixed #1189
-
 {% endcapture %}
 
 {% include ltr/release_header_next.html title="Upcoming Changes" note=rc_release_notes %}
+
+{% include ltr/release-header.html title="v1.37 RC3" version="v1.37.9846.17911" pre_release=true time="12/08/2026" %}
+
+- Fixed #1737 
+- Fixed #1311 
+- Fixed #1189
+- Miscellaneous improvements and bug fixes
+
+{% include ltr/release-header.html title="v1.36 (Hotfix)" version="v1.36.9840.17397" time="12/22/2026" %}
+
+- Miscellaneous improvements and bug fixes
 
 {% include ltr/release-header.html title="v1.37 RC2" version="v1.37.9838.15167" pre_release=true time="12/08/2026" %}
 
