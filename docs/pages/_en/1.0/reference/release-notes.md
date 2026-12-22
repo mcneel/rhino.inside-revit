@@ -16,6 +16,10 @@ group: Deployment & Configs
 
 {% include ltr/release_header_next.html title="Upcoming Changes" note=rc_release_notes %}
 
+{% include ltr/release-header.html title="v1.36 (Hotfix)" version="v1.36.9840.17397" time="12/22/2026" %}
+
+- Miscellaneous improvements and bug fixes
+
 {% include ltr/release-header.html title="v1.36 (Hotfix)" version="v1.36.9838.14915" time="12/08/2026" %}
 
 - Miscellaneous improvements and bug fixes
